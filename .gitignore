@@ -1,0 +1,16 @@
+# Secrets
+.env
+
+# Downloaded data and logs
+cache/
+
+# Python
+__pycache__/
+*.pyc
+
+# Office lock files
+~$*
+
+# Superseded prototypes (merged into stock_tester/)
+upstox_tester/
+ratings_mcap/

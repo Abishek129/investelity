@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Data Tester</title>
+<style>
+:root{
+  --bg:#f6f7f9;--panel:#fff;--ink:#16181d;--muted:#5f6673;--line:#e3e6eb;--accent:#4f46e5;--accent-ink:#fff;--code:#f0f1f4;
+  --ok:#137a3d;--ok-bg:#e5f4e4;--warn:#9a5b00;--warn-bg:#f9eeda;--bad:#b42318;--bad-bg:#fbebeb;
+  --large:#4f46e5;--mid:#0e7490;--small:#9a5b00;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#0f1115;--panel:#171a21;--ink:#e7e9ee;--muted:#9aa1ad;--line:#2a2f3a;--accent:#818cf8;--accent-ink:#0f1115;--code:#1e222b;
+  --ok:#6fd49a;--ok-bg:#16301f;--warn:#f2c26b;--warn-bg:#33270f;--bad:#f59b93;--bad-bg:#3a1a18;
+  --large:#a5b4fc;--mid:#67e8f9;--small:#f2c26b;}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:17px;margin:0}
+.status{color:var(--muted);font-size:12px;margin-top:2px}
+main{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+textarea{width:100%;min-height:70px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+button{background:var(--accent);color:var(--accent-ink);border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
+.stock{position:relative;flex:1;min-width:260px;max-width:520px}
+.stock input{width:100%}
+.dropdown{position:absolute;top:100%;left:0;right:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:8px;margin-top:4px;max-height:320px;overflow:auto;display:none}
+.dropdown div{padding:7px 10px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+.dropdown div:hover,.dropdown div.active{background:var(--code)}
+.dropdown small{color:var(--muted)}
+.sel{color:var(--muted);font-size:13px;margin-top:8px}.sel b{color:var(--ink)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-top:18px;border-bottom:1px solid var(--line)}
+.tab{background:none;color:var(--muted);border:0;border-bottom:2px solid transparent;border-radius:0;padding:9px 14px}
+.tab.on{color:var(--ink);border-bottom-color:var(--accent)}
+.panel{display:none}.panel.on{display:block}
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:14px 0}
+.check{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.check .k{font-size:12px;color:var(--muted)}.check .v{font-size:18px;font-weight:650;margin-top:2px;word-break:break-word}
+.check.bad .v{color:var(--bad)}.check.warn .v{color:var(--warn)}.check.ok .v{color:var(--ok)}
+.meta{font-size:12px;color:var(--muted);font-family:ui-monospace,Consolas,monospace;word-break:break-all}
+.tablewrap{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:8px;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:var(--panel);color:var(--muted);font-weight:600}
+th:first-child,td:first-child{text-align:left}
+td.neg{color:var(--bad)}td.pos{color:var(--ok)}
+details{margin-top:12px}summary{cursor:pointer;color:var(--muted);font-size:13px}
+pre{background:var(--code);border-radius:8px;padding:12px;overflow:auto;max-height:380px;font-size:12px}
+.err{background:var(--bad-bg);color:var(--bad);border-radius:8px;padding:10px 12px;margin-top:12px;white-space:pre-wrap}
+.note{color:var(--muted);font-size:13px;margin:6px 0 0}
+.muted{color:var(--muted)}
+a{color:var(--accent)}
+svg.chart{width:100%;height:220px;display:block;margin-top:10px}
+.chart .line{fill:none;stroke:var(--accent);stroke-width:1.6}
+.chart .axis{fill:var(--muted);font-size:11px}
+.chart .grid{stroke:var(--line)}
+.chart .flag{fill:var(--bad)}
+.profile{margin-top:8px;max-width:80ch}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.grid2 .card{margin-top:0}
+.card h3{margin:0 0 2px;font-size:14px}
+.card .src{color:var(--muted);font-size:12px;margin-bottom:12px}
+.big{font-size:28px;font-weight:700;line-height:1.15}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin-top:12px;font-size:13px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;border:1px solid currentColor}
+.b-large{color:var(--large)}.b-mid{color:var(--mid)}.b-small{color:var(--small)}
+.bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:var(--code);margin:12px 0 6px}
+.bar span{display:block;background:var(--ok)}
+.legend{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+@media (max-width:600px){header{padding:12px 16px}main{padding:14px 16px 40px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Stock Data Tester</h1>
+    <div class="status" id="srcStatus">Loading sources…</div>
+  </div>
+  <div class="row">
+    <span id="tokenPill" class="pill bad">Upstox token: checking…</span>
+    <input id="tokenInput" type="password" placeholder="Paste Upstox token" style="width:220px" autocomplete="off">
+    <button class="ghost" id="tokenBtn">Use token</button>
+  </div>
+</header>
+
+<main>
+  <div class="row">
+    <div class="stock">
+      <label>NSE stock (symbol, name or ISIN)
+        <input id="search" placeholder="e.g. RELIANCE" autocomplete="off">
+      </label>
+      <div class="dropdown" id="dropdown"></div>
+    </div>
+    <button id="runAll" disabled>Run all tabs</button>
+  </div>
+  <div class="sel" id="selected">No stock selected</div>
+
+  <nav class="tabs">
+    <button class="tab on" data-tab="prices">Prices</button>
+    <button class="tab" data-tab="sector">Sector</button>
+    <button class="tab" data-tab="income">Revenue &amp; profit</button>
+    <button class="tab" data-tab="dividends">Dividends</button>
+    <button class="tab" data-tab="mcap">Market cap</button>
+    <button class="tab" data-tab="ratings">Analyst ratings</button>
+    <button class="tab" data-tab="coverage">Many stocks</button>
+  </nav>
+
+  <!-- PRICES -->
+  <section class="panel on" id="p-prices">
+    <div class="card">
+      <div class="row">
+        <label>Unit<select id="pxUnit"><option>days</option><option>weeks</option><option>months</option><option>hours</option><option>minutes</option></select></label>
+        <label>Interval<input id="pxInterval" type="number" value="1" min="1" style="width:80px"></label>
+        <label>From<input id="pxFrom" type="date"></label>
+        <label>To<input id="pxTo" type="date"></label>
+        <button id="pxRun">Fetch candles</button>
+      </div>
+      <p class="note">Upstox · GET /v3/historical-candle/{instrument_key}/{unit}/{interval}/{to}/{from} · no token needed. Long ranges are split into the per-request maximums. Day-over-day moves over 35% are flagged as possible unadjusted splits or bonuses.</p>
+      <div id="pxOut"></div>
+    </div>
+  </section>
+
+  <!-- SECTOR -->
+  <section class="panel" id="p-sector">
+    <div class="card">
+      <div class="row"><button id="secRun">Fetch profile</button></div>
+      <p class="note">Upstox · GET /v2/fundamentals/{isin}/profile</p>
+      <div id="secOut"></div>
+    </div>
+  </section>
+
+  <!-- INCOME -->
+  <section class="panel" id="p-income">
+    <div class="card">
+      <div class="row">
+        <label>Statement<select id="incType"><option>consolidated</option><option>standalone</option></select></label>
+        <label>Period<select id="incPeriod"><option>quarterly</option><option>yearly</option></select></label>
+        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="incFs"> Full statement (fs=true)</label>
+        <button id="incRun">Fetch income statement</button>
+      </div>
+      <p class="note">Upstox · GET /v2/fundamentals/{isin}/income-statement · values in ₹ crore</p>
+      <div id="incOut"></div>
+    </div>
+  </section>
+
+  <!-- DIVIDENDS -->
+  <section class="panel" id="p-dividends">
+    <div class="card">
+      <div class="row"><button id="divRun">Fetch corporate actions</button></div>
+      <p class="note">Upstox · GET /v2/fundamentals/{isin}/corporate-actions · returned only the latest action when tested</p>
+      <div id="divOut"></div>
+    </div>
+  </section>
+
+  <!-- MARKET CAP -->
+  <section class="panel" id="p-mcap">
+    <div class="card">
+      <div class="row"><button id="mcapRun">Show market cap</button></div>
+      <p class="note">NSE daily market cap file and AMFI's Large/Mid/Small list · no API or account</p>
+      <div id="mcapOut"></div>
+    </div>
+  </section>
+
+  <!-- RATINGS -->
+  <section class="panel" id="p-ratings">
+    <div class="card">
+      <div class="row"><button id="ratRun">Fetch analyst ratings</button><button class="ghost" id="ratRefresh">Refresh (skip cache)</button></div>
+      <p class="note">Tickertape public stock page · no API or account · cached for a day per stock</p>
+      <div id="ratOut"></div>
+    </div>
+  </section>
+
+  <!-- MANY STOCKS -->
+  <section class="panel" id="p-coverage">
+    <div class="card">
+      <label>NSE symbols, comma separated
+        <textarea id="covSyms"></textarea>
+      </label>
+      <div class="row" style="margin-top:8px">
+        <button class="ghost" data-from="1" data-to="10">AMFI ranks 1–10</button>
+        <button class="ghost" data-from="101" data-to="110">101–110 (mid)</button>
+        <button class="ghost" data-from="251" data-to="260">251–260 (small)</button>
+        <button class="ghost" data-from="1001" data-to="1010">1001–1010</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="covUpstox" checked> Upstox data</label>
+        <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="covRatings" checked> Analyst ratings</label>
+        <label>Price history from<input id="covFrom" type="date" value="2000-01-01"></label>
+        <button id="covRun">Run</button>
+        <button class="ghost" id="covCsv" disabled>Download CSV</button>
+      </div>
+      <p class="note">One row per stock. Market cap is instant. Upstox data takes about 5 calls per stock; analyst ratings take about 3 seconds per stock the first time.</p>
+      <div id="covOut"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = (n, d=2) => n == null || n === "" ? "" : Number(n).toLocaleString("en-IN", {maximumFractionDigits:d});
+const cr = n => n == null ? "—" : "₹" + Number(n).toLocaleString("en-IN", {maximumFractionDigits:0}) + " cr";
+const int = n => n == null ? "—" : Number(n).toLocaleString("en-IN", {maximumFractionDigits:0});
+const iso = d => d.toISOString().slice(0,10);
+const badge = c => c ? `<span class="badge b-${esc(c.split(" ")[0].toLowerCase())}">${esc(c)}</span>` : "—";
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let STOCK = null, STATUS = {};
+
+/* ---------- status + token ---------- */
+async function refreshStatus(){
+  STATUS = await (await fetch("/api/status")).json();
+  const p = $("#tokenPill");
+  p.className = "pill " + (STATUS.token_set ? "ok" : "bad");
+  p.textContent = STATUS.token_set ? `Upstox token set (${STATUS.token_source})` : "No Upstox token";
+  $("#srcStatus").textContent = `NSE market cap file ${STATUS.nse_date} · AMFI ${STATUS.amfi_period}: Large ≥ ${cr(STATUS.large_cutoff_cr)}, Mid ≥ ${cr(STATUS.mid_cutoff_cr)}`;
+}
+$("#tokenBtn").onclick = async () => {
+  await fetch("/api/token", {method:"POST", body: JSON.stringify({token: $("#tokenInput").value})});
+  $("#tokenInput").value = ""; refreshStatus();
+};
+refreshStatus();
+
+/* ---------- stock search ---------- */
+let searchTimer, results = [], activeIdx = -1;
+$("#search").addEventListener("input", e => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(async () => {
+    const q = e.target.value.trim();
+    results = q ? await (await fetch("/api/instruments?q=" + encodeURIComponent(q))).json() : [];
+    activeIdx = results.length ? 0 : -1; renderDrop();
+  }, 150);
+});
+$("#search").addEventListener("keydown", e => {
+  if (!results.length) return;
+  if (e.key === "ArrowDown"){activeIdx = Math.min(activeIdx+1, results.length-1); renderDrop(); e.preventDefault();}
+  if (e.key === "ArrowUp"){activeIdx = Math.max(activeIdx-1, 0); renderDrop(); e.preventDefault();}
+  if (e.key === "Enter" && activeIdx >= 0) pick(results[activeIdx]);
+});
+document.addEventListener("click", e => { if (!e.target.closest(".stock")) $("#dropdown").style.display = "none"; });
+function renderDrop(){
+  const d = $("#dropdown");
+  d.innerHTML = results.map((r,i) => `<div data-i="${i}" class="${i===activeIdx?"active":""}"><span><b>${esc(r.symbol)}</b> ${esc(r.name)}</span><small>${esc(r.isin)}</small></div>`).join("");
+  d.style.display = results.length ? "block" : "none";
+  d.querySelectorAll("div").forEach(el => el.onclick = () => pick(results[+el.dataset.i]));
+}
+function pick(r){
+  STOCK = r; results = []; renderDrop();
+  $("#search").value = r.symbol; $("#runAll").disabled = false;
+  $("#selected").innerHTML = `<b>${esc(r.symbol)}</b> · ${esc(r.name)} · ISIN ${esc(r.isin)} · key ${esc(r.key)}`;
+  document.querySelectorAll("#pxOut,#secOut,#incOut,#divOut,#mcapOut,#ratOut").forEach(el => el.innerHTML = "");
+  const tab = document.querySelector(".tab.on").dataset.tab;
+  if (tab === "mcap") runMcap(); else if (tab === "ratings") runRatings();
+}
+async function pickSymbol(sym){
+  const [r] = await (await fetch("/api/resolve?symbols=" + encodeURIComponent(sym))).json();
+  if (r && !r.missing) pick(r);
+}
+
+/* ---------- tabs ---------- */
+function showTab(name){
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.tab === name));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", p.id === "p-" + name));
+}
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => showTab(t.dataset.tab));
+$("#runAll").onclick = async () => {
+  if (!STOCK) return;
+  $("#runAll").disabled = true;
+  await Promise.all([runPrices(), runSector(), runIncome(), runDividends(), runMcap(), runRatings()]);
+  $("#runAll").disabled = false;
+};
+
+/* ---------- helpers ---------- */
+async function upstox(path){
+  const r = await fetch("/api/upstox?path=" + encodeURIComponent(path));
+  const j = await r.json();
+  if (j.error) return {ok:false, error:j.error};
+  const b = j.body;
+  const ok = j.http_status === 200 && b && b.status === "success";
+  let error = null;
+  if (!ok) error = (b && b.errors) ? b.errors.map(e => `${e.errorCode || e.error_code || ""} ${e.message}`).join("\n") : `HTTP ${j.http_status}: ${typeof b === "string" ? b : JSON.stringify(b)}`;
+  return {ok, error, status:j.http_status, ms:j.ms, url:j.url, body:b, data: b && b.data};
+}
+function needStock(out){
+  if (!STOCK){ out.innerHTML = `<div class="err">Pick a stock first.</div>`; return false; }
+  return true;
+}
+const metaLine = calls => `<div class="meta">${calls.map(c => `HTTP ${c.status ?? "—"} · ${c.ms ?? "—"} ms · ${esc(c.url ?? "")}`).join("<br>")}</div>`;
+const raw = obj => `<details><summary>Raw JSON</summary><pre>${esc(JSON.stringify(obj, null, 2))}</pre></details>`;
+const checks = items => `<div class="checks">${items.map(([k,v,cls]) => `<div class="check ${cls||""}"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>`;
+
+/* ---------- prices ---------- */
+const today = new Date(); const yearAgo = new Date(); yearAgo.setFullYear(today.getFullYear()-1);
+$("#pxTo").value = iso(today); $("#pxFrom").value = iso(yearAgo);
+function chunkSpanMonths(unit, interval){
+  if (unit === "minutes") return interval <= 15 ? 1 : 3;
+  if (unit === "hours") return 3;
+  if (unit === "days") return 120;
+  return null;
+}
+function chunks(from, to, months){
+  if (!months) return [[from, to]];
+  const out = []; let end = new Date(to); const start = new Date(from);
+  while (end >= start){
+    const s = new Date(end); s.setMonth(s.getMonth() - months); s.setDate(s.getDate() + 1);
+    const cs = s < start ? start : s;
+    out.push([iso(cs), iso(end)]);
+    end = new Date(cs); end.setDate(end.getDate() - 1);
+  }
+  return out;
+}
+async function runPrices(){
+  const out = $("#pxOut"); if (!needStock(out)) return;
+  const unit = $("#pxUnit").value, interval = +$("#pxInterval").value || 1;
+  const parts = chunks($("#pxFrom").value, $("#pxTo").value, chunkSpanMonths(unit, interval));
+  out.innerHTML = `<p class="note">Fetching ${parts.length} request(s)…</p>`;
+  const calls = [], candles = [], errors = [];
+  for (const [f,t] of parts){
+    const c = await upstox(`/v3/historical-candle/${encodeURIComponent(STOCK.key)}/${unit}/${interval}/${t}/${f}`);
+    calls.push(c);
+    if (c.ok) candles.push(...(c.data.candles || [])); else errors.push(c.error);
+    if (parts.length > 1) await sleep(120);
+  }
+  candles.sort((a,b) => a[0] < b[0] ? -1 : 1);
+  const rows = candles.map(c => ({t:c[0], o:c[1], h:c[2], l:c[3], c:c[4], v:c[5], oi:c[6]}));
+  let maxGap = 0, gapAt = "";
+  const jumps = [];
+  for (let i=1;i<rows.length;i++){
+    const g = (new Date(rows[i].t) - new Date(rows[i-1].t)) / 86400000;
+    if (g > maxGap){ maxGap = g; gapAt = rows[i-1].t.slice(0,10) + " → " + rows[i].t.slice(0,10); }
+    const r = rows[i].c / rows[i-1].c;
+    if (r < 0.65 || r > 1.54) jumps.push({t:rows[i].t, prev:rows[i-1].c, cur:rows[i].c, r});
+  }
+  const intraday = unit === "minutes" || unit === "hours";
+  let html = errors.length ? `<div class="err">${esc(errors.join("\n"))}</div>` : "";
+  if (rows.length){
+    html += checks([
+      ["Candles returned", fmt(rows.length,0)],
+      ["First candle", rows[0].t.slice(0, intraday ? 16 : 10)],
+      ["Last candle", rows.at(-1).t.slice(0, intraday ? 16 : 10)],
+      ["Largest gap", `${fmt(maxGap,1)} days`, maxGap > (unit==="days"?6:unit==="weeks"?14:unit==="months"?40:4) ? "warn" : ""],
+      ["Possible unadjusted splits", jumps.length ? `${jumps.length} flagged` : "None", jumps.length ? "bad" : "ok"],
+      ["Requests", `${calls.length} · ${calls.reduce((a,c)=>a+(c.ms||0),0)} ms total`],
+    ]);
+    if (maxGap) html += `<p class="note">Largest gap: ${esc(gapAt)}</p>`;
+    if (jumps.length) html += `<div class="tablewrap" style="max-height:200px"><table><tr><th>Date</th><th>Prev close</th><th>Close</th><th>Ratio</th></tr>${jumps.map(j=>`<tr><td>${esc(j.t.slice(0,16))}</td><td>${fmt(j.prev)}</td><td>${fmt(j.cur)}</td><td class="neg">${fmt(j.r,3)}</td></tr>`).join("")}</table></div>`;
+    html += chart(rows, jumps);
+    const shown = rows.slice(-500).reverse();
+    html += `<div class="tablewrap"><table><tr><th>Time</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th><th>OI</th></tr>${shown.map(r=>`<tr><td>${esc(r.t.replace("T"," ").slice(0,16))}</td><td>${fmt(r.o)}</td><td>${fmt(r.h)}</td><td>${fmt(r.l)}</td><td>${fmt(r.c)}</td><td>${fmt(r.v,0)}</td><td>${fmt(r.oi,0)}</td></tr>`).join("")}</table></div>`;
+    if (rows.length > 500) html += `<p class="note">Table shows the latest 500 of ${fmt(rows.length,0)} candles.</p>`;
+  } else if (!errors.length) html += `<div class="err">No candles returned.</div>`;
+  html += metaLine(calls.slice(0,5)) + (calls.length > 5 ? `<div class="meta">…and ${calls.length-5} more</div>` : "");
+  html += raw(calls.length === 1 ? calls[0].body : {first_response: calls[0]?.body, note:`${calls.length} responses merged`});
+  out.innerHTML = html;
+}
+$("#pxRun").onclick = runPrices;
+function chart(rows, jumps){
+  const W = 1000, H = 220, P = {l:56, r:10, t:10, b:22};
+  const xs = rows.map(r => +new Date(r.t)), ys = rows.map(r => r.c);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const X = x => P.l + (x - x0) / ((x1 - x0) || 1) * (W - P.l - P.r);
+  const Y = y => P.t + (1 - (y - y0) / ((y1 - y0) || 1)) * (H - P.t - P.b);
+  const step = Math.max(1, Math.floor(rows.length / 1500));
+  const d = rows.filter((_,i) => i % step === 0 || i === rows.length-1).map((r,i) => `${i?"L":"M"}${X(+new Date(r.t)).toFixed(1)},${Y(r.c).toFixed(1)}`).join("");
+  const ticks = [y0, (y0+y1)/2, y1];
+  const flags = jumps.map(j => `<circle class="flag" r="4" cx="${X(+new Date(j.t))}" cy="${Y(j.cur)}"><title>${esc(j.t.slice(0,10))}: ratio ${j.r.toFixed(3)}</title></circle>`).join("");
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Close price">
+    ${ticks.map(t => `<line class="grid" x1="${P.l}" x2="${W-P.r}" y1="${Y(t)}" y2="${Y(t)}"/><text class="axis" x="${P.l-6}" y="${Y(t)+4}" text-anchor="end">${fmt(t,0)}</text>`).join("")}
+    <text class="axis" x="${P.l}" y="${H-5}">${esc(rows[0].t.slice(0,10))}</text>
+    <text class="axis" x="${W-P.r}" y="${H-5}" text-anchor="end">${esc(rows.at(-1).t.slice(0,10))}</text>
+    <path class="line" d="${d}"/>${flags}</svg>`;
+}
+
+/* ---------- sector ---------- */
+async function runSector(){
+  const out = $("#secOut"); if (!needStock(out)) return;
+  out.innerHTML = `<p class="note">Fetching…</p>`;
+  const c = await upstox(`/v2/fundamentals/${STOCK.isin}/profile`);
+  let html = c.ok ? "" : `<div class="err">${esc(c.error)}</div>`;
+  if (c.ok){
+    const d = c.data || {};
+    html += checks([
+      ["Sector", d.sector || "missing", d.sector ? "ok" : "bad"],
+      ["Sector market cap", d.sector_market_cap_inr?.formatted || "—"],
+      ["Sector market cap (USD)", d.sector_market_cap_usd?.formatted || "—"],
+    ]);
+    if (d.company_profile) html += `<p class="profile">${esc(d.company_profile)}</p>`;
+  }
+  out.innerHTML = html + metaLine([c]) + raw(c.body);
+}
+$("#secRun").onclick = runSector;
+
+/* ---------- income ---------- */
+async function runIncome(){
+  const out = $("#incOut"); if (!needStock(out)) return;
+  out.innerHTML = `<p class="note">Fetching…</p>`;
+  const qs = new URLSearchParams({type:$("#incType").value, time_period:$("#incPeriod").value});
+  if ($("#incFs").checked) qs.set("fs","true");
+  const c = await upstox(`/v2/fundamentals/${STOCK.isin}/income-statement?${qs}`);
+  let html = c.ok ? "" : `<div class="err">${esc(c.error)}</div>`;
+  if (c.ok){
+    const d = c.data || {};
+    const cats = d.income_statement || [];
+    const rev = cats.find(x => x.category === "revenue")?.history || [];
+    html += checks([
+      ["Periods returned", `${rev.length} (${d.time_period || "?"})`, rev.length ? (rev.length < 4 ? "warn" : "ok") : "bad"],
+      ["Latest period", rev[0]?.period || "—"],
+      ["Oldest period", rev.at(-1)?.period || "—"],
+      ["Statement type", d.type || "—"],
+      ["Units", d.units_in || "—"],
+    ]);
+    html += periodTable(cats.map(cat => ({label: cat.category.replace(/_/g," "), history: cat.history})), true);
+    if (d.full_statement?.length) html += `<h4 style="margin:16px 0 0">Full statement (annual)</h4>` + periodTable(d.full_statement.map(p => ({label:p.particular, history:p.history})), false);
+  }
+  out.innerHTML = html + metaLine([c]) + raw(c.body);
+}
+$("#incRun").onclick = runIncome;
+function periodTable(rows, withChange){
+  const periods = [...new Set(rows.flatMap(r => r.history.map(h => h.period)))];
+  return `<div class="tablewrap"><table><tr><th>₹ crore</th>${periods.map(p=>`<th>${esc(p)}</th>`).join("")}</tr>${rows.map(r => {
+    const by = Object.fromEntries(r.history.map(h => [h.period, h]));
+    return `<tr><td>${esc(r.label)}</td>${periods.map(p => {
+      const h = by[p]; if (!h) return `<td></td>`;
+      const ch = withChange && h.change ? ` <span class="${String(h.change).startsWith("-")?"neg":"pos"}" style="font-size:11px">${esc(h.change)}</span>` : "";
+      return `<td>${fmt(h.value)}${ch}</td>`;
+    }).join("")}</tr>`;
+  }).join("")}</table></div>`;
+}
+
+/* ---------- dividends ---------- */
+async function runDividends(){
+  const out = $("#divOut"); if (!needStock(out)) return;
+  out.innerHTML = `<p class="note">Fetching…</p>`;
+  const c = await upstox(`/v2/fundamentals/${STOCK.isin}/corporate-actions`);
+  let html = c.ok ? "" : `<div class="err">${esc(c.error)}</div>`;
+  if (c.ok){
+    const list = Array.isArray(c.data) ? c.data : [];
+    const det = (a, n) => (a.event_details || []).find(e => e.name.toLowerCase() === n.toLowerCase())?.value || "";
+    const counts = list.reduce((m,a) => (m[a.name] = (m[a.name]||0)+1, m), {});
+    const dates = list.map(a => new Date(a.expiry_date)).filter(d => !isNaN(d)).sort((a,b)=>a-b);
+    html += checks([
+      ["Actions returned", list.length, list.length ? "ok" : "warn"],
+      ["By type", Object.entries(counts).map(([k,v]) => `${k} ${v}`).join(", ") || "—"],
+      ["Oldest", dates[0] ? iso(dates[0]) : "—"],
+      ["Newest", dates.at(-1) ? iso(dates.at(-1)) : "—"],
+    ]);
+    if (list.length) html += `<div class="tablewrap"><table><tr><th>Type</th><th>Ex-date</th><th>Record date</th><th>Amount (₹)</th><th>Ratio</th><th>Dividend type</th><th>Announced</th><th style="text-align:left">Details</th></tr>${list.map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.expiry_date)}</td><td>${esc(det(a,"Record date"))}</td><td>${fmt(a.amount)}</td><td>${esc(a.ratio||"")}</td><td>${esc(det(a,"Dividend type"))}</td><td>${esc(det(a,"Announcement date"))}</td><td style="text-align:left">${esc(det(a,"Details"))}</td></tr>`).join("")}</table></div>`;
+  }
+  out.innerHTML = html + metaLine([c]) + raw(c.body);
+}
+$("#divRun").onclick = runDividends;
+
+/* ---------- market cap ---------- */
+async function runMcap(){
+  const out = $("#mcapOut"); if (!needStock(out)) return;
+  const s = await (await fetch("/api/mcap?symbol=" + encodeURIComponent(STOCK.symbol))).json();
+  const a = s.amfi, n = s.nse;
+  out.innerHTML = `<div class="grid2" style="margin-top:12px">
+    <div class="card">
+      <h3>Market cap today</h3>
+      <div class="src">NSE daily market cap file · ${esc(STATUS.nse_date)}</div>
+      ${n ? `<div class="big">${cr(n.mcap_cr)}</div>
+      <dl class="kv">
+        <dt>Shares (issue size)</dt><dd>${int(n.shares)}</dd>
+        <dt>Close price</dt><dd>₹${fmt(n.close)}</dd>
+        <dt>Rank by today's market cap</dt><dd>#${int(n.rank_today)} of ${int(STATUS.nse_count)}</dd>
+        <dt>Band if ranked today</dt><dd>${badge(n.band_today)}</dd>
+        <dt>Series · last traded</dt><dd>${esc(n.series)} · ${esc(n.last_trade)}</dd>
+      </dl>
+      <p class="note">"Band if ranked today" is indicative. The official category uses AMFI's 6-month average.</p>` : `<div class="err">Not in NSE's market cap file.</div>`}
+    </div>
+    <div class="card">
+      <h3>Official size category</h3>
+      <div class="src">AMFI · ${esc(STATUS.amfi_period)}</div>
+      ${a ? `<div class="big">${badge(a.category)}</div>
+      <dl class="kv">
+        <dt>AMFI rank</dt><dd>#${int(a.rank)} of ${int(STATUS.amfi_count)}</dd>
+        <dt>6-month average market cap</dt><dd>${cr(a.avg_mcap_cr)}</dd>
+        <dt>BSE symbol</dt><dd>${esc(a.bse)}</dd>
+      </dl>
+      <p class="note">SEBI rule: ranks 1–100 Large, 101–250 Mid, the rest Small.</p>` : `<div class="err">Not in AMFI's list (new listing or SME stock).</div>`}
+    </div></div>` + raw(s);
+}
+$("#mcapRun").onclick = runMcap;
+
+/* ---------- analyst ratings ---------- */
+async function runRatings(refresh=false){
+  const out = $("#ratOut"); if (!needStock(out)) return;
+  out.innerHTML = `<p class="note">Fetching from Tickertape…</p>`;
+  const r = await (await fetch(`/api/ratings?symbol=${encodeURIComponent(STOCK.symbol)}${refresh ? "&refresh=1" : ""}`)).json();
+  if (r.error){ out.innerHTML = `<div class="err">${esc(r.error)}</div>`; return; }
+  if (r.pct_buy != null) r.pct_buy = Math.round(r.pct_buy);
+  const when = r.fetched ? new Date(r.fetched*1000).toLocaleString() : "";
+  out.innerHTML = `<div class="card" style="max-width:520px">
+    <h3>Analyst ratings</h3>
+    <div class="src">Tickertape · <a href="${esc(r.url)}" target="_blank" rel="noopener">open stock page</a></div>
+    ${r.analysts ? `<div class="big">${r.pct_buy}% Buy</div>
+      <div class="bar" role="img" aria-label="${r.pct_buy}% of analysts say Buy"><span style="width:${r.pct_buy}%"></span></div>
+      <div class="legend"><span>Buy ${r.pct_buy}%</span><span>Hold or Sell ${100 - r.pct_buy}%</span></div>
+      <dl class="kv"><dt>Analysts covering</dt><dd>${int(r.analysts)}</dd>` : `<div class="big muted">No coverage</div><dl class="kv">`}
+      <dt>Tickertape market cap</dt><dd>${cr(r.tt_mcap_cr)} · ${esc(r.tt_label || "—")}</dd>
+      <dt>Sector (Tickertape)</dt><dd>${esc(r.sector || "—")}</dd>
+      <dt>Fetched</dt><dd>${esc(when)}${r.cached ? " (cached)" : ""}</dd></dl>
+    <p class="note">The free page gives only the analyst count and % Buy. Target prices and forecasts${r.pro_forecasts?.length ? " exist for this stock but" : ""} need Tickertape Pro. Tickertape's "Largecap" label uses its own ₹20,000 cr threshold, not SEBI's.</p>
+  </div>` + raw(r);
+}
+$("#ratRun").onclick = () => runRatings(false);
+$("#ratRefresh").onclick = () => runRatings(true);
+
+/* ---------- many stocks ---------- */
+$("#covSyms").value = "RELIANCE, TCS, HDFCBANK, CDSL, 20MICRONS";
+document.querySelectorAll("[data-from]").forEach(b => b.onclick = async () => {
+  $("#covSyms").value = (await (await fetch(`/api/preset?from=${b.dataset.from}&to=${b.dataset.to}`)).json()).join(", ");
+});
+let COV = [];
+const COV_COLS = [
+  ["symbol","Symbol"],["mcap_cr","Market cap today (₹ cr)"],["amfi_category","AMFI category"],["amfi_rank","AMFI rank"],
+  ["analysts","Analysts"],["pct_buy","% Buy"],
+  ["candles","Daily candles"],["oldest","Oldest candle"],["sector","Sector (Upstox)"],["years","Years"],["quarters","Quarters"],["latestQ","Latest quarter"],["ca","Corp. actions"],
+];
+function renderCov(busy){
+  const withU = $("#covUpstox").checked, withR = $("#covRatings").checked;
+  const cols = COV_COLS.filter(([k]) => (withR || !["analysts","pct_buy"].includes(k)) && (withU || !["candles","oldest","sector","years","quarters","latestQ","ca"].includes(k)));
+  const cell = (r, k) => {
+    const v = r[k], bad = r.bad?.[k];
+    let t = v == null ? "—" : k === "amfi_category" ? badge(v) : k === "pct_buy" && typeof v === "number" ? v + "%" : typeof v === "number" ? int(v) : esc(v);
+    if (k === "symbol") t = `<a href="#" data-s="${esc(v)}">${esc(v)}</a>`;
+    return `<td class="${bad ? "neg" : ""}">${t}</td>`;
+  };
+  $("#covOut").innerHTML = (busy ? `<p class="note">${esc(busy)}</p>` : "") + `<div class="tablewrap"><table>
+    <tr>${cols.map(([,l]) => `<th>${esc(l)}</th>`).join("")}</tr>
+    ${COV.map(r => `<tr>${cols.map(([k]) => cell(r, k)).join("")}</tr>`).join("")}
+    </table></div><p class="note">Red = call failed or returned nothing. Click a symbol to open it in the other tabs. Errors are under Raw JSON.</p>` +
+    raw(COV.filter(r => Object.keys(r.errors).length).map(r => ({symbol:r.symbol, errors:r.errors})));
+  document.querySelectorAll("#covOut a[data-s]").forEach(a => a.onclick = async e => { e.preventDefault(); await pickSymbol(a.dataset.s); showTab("mcap"); runMcap(); });
+}
+$("#covRun").onclick = async () => {
+  const btn = $("#covRun"); btn.disabled = true; $("#covCsv").disabled = true;
+  const withU = $("#covUpstox").checked, withR = $("#covRatings").checked;
+  const syms = [...new Set($("#covSyms").value.split(/[\s,]+/).map(s => s.trim().toUpperCase()).filter(Boolean))];
+  const stocks = await (await fetch("/api/resolve?symbols=" + encodeURIComponent(syms.join(",")))).json();
+  COV = [];
+  for (const s of stocks){
+    const m = await (await fetch("/api/mcap?symbol=" + encodeURIComponent(s.symbol))).json();
+    COV.push({symbol:s.symbol, stock:s, errors:{}, bad:{}, mcap_cr:m.nse?.mcap_cr, amfi_category:m.amfi?.category, amfi_rank:m.amfi?.rank});
+  }
+  renderCov("Market cap loaded.");
+  const from = $("#covFrom").value, to = iso(new Date());
+  for (const r of COV){
+    const s = r.stock;
+    if (withR){
+      renderCov(`${r.symbol}: analyst ratings…`);
+      const t = await (await fetch("/api/ratings?symbol=" + encodeURIComponent(r.symbol))).json();
+      if (t.error){ r.errors.ratings = t.error; r.bad.analysts = true; r.analysts = "error"; }
+      else { r.analysts = t.analysts ?? 0; r.pct_buy = t.pct_buy == null ? null : Math.round(t.pct_buy); }
+    }
+    if (withU){
+      if (s.missing){ r.candles = "not on Upstox list"; r.bad.candles = true; continue; }
+      renderCov(`${r.symbol}: Upstox data…`);
+      let n = 0, oldest = null;
+      for (const [f,t] of chunks(from, to, 120)){
+        const c = await upstox(`/v3/historical-candle/${encodeURIComponent(s.key)}/days/1/${t}/${f}`);
+        if (c.ok){ const cs = c.data.candles || []; n += cs.length; if (cs.length){ const o = cs.at(-1)[0].slice(0,10); if (!oldest || o < oldest) oldest = o; } }
+        else { r.errors.candles = c.error; break; }
+        await sleep(120);
+      }
+      Object.assign(r, {candles: r.errors.candles ? "error" : n, oldest: oldest || "—"}); r.bad.candles = !!r.errors.candles || !n;
+      const p = await upstox(`/v2/fundamentals/${s.isin}/profile`);
+      r.sector = p.ok ? (p.data?.sector || "—") : "error"; r.bad.sector = !p.ok || !p.data?.sector; if (!p.ok) r.errors.profile = p.error;
+      const y = await upstox(`/v2/fundamentals/${s.isin}/income-statement?time_period=yearly`);
+      const yr = y.ok ? (y.data?.income_statement?.find(x=>x.category==="revenue")?.history || []) : [];
+      r.years = y.ok ? yr.length : "error"; r.bad.years = !y.ok || !yr.length; if (!y.ok) r.errors.yearly = y.error;
+      const q = await upstox(`/v2/fundamentals/${s.isin}/income-statement?time_period=quarterly`);
+      const qr = q.ok ? (q.data?.income_statement?.find(x=>x.category==="revenue")?.history || []) : [];
+      r.quarters = q.ok ? qr.length : "error"; r.bad.quarters = !q.ok || !qr.length; r.latestQ = qr[0]?.period || "—"; if (!q.ok) r.errors.quarterly = q.error;
+      const a = await upstox(`/v2/fundamentals/${s.isin}/corporate-actions`);
+      r.ca = a.ok && Array.isArray(a.data) ? a.data.length : "error"; r.bad.ca = !a.ok; if (!a.ok) r.errors.corporate_actions = a.error;
+    }
+    renderCov(`${r.symbol}: done`);
+  }
+  renderCov(""); btn.disabled = false; $("#covCsv").disabled = !COV.length;
+};
+$("#covCsv").onclick = () => {
+  const q = v => `"${String(v ?? "").replace(/"/g,'""')}"`;
+  const csv = [COV_COLS.map(c => q(c[1])).join(","), ...COV.map(r => COV_COLS.map(([k]) => q(r[k])).join(","))].join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"}));
+  a.download = `stock_tester_${iso(new Date())}.csv`; a.click();
+};
+</script>
+</body>
+</html>
