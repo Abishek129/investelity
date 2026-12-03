@@ -73,7 +73,7 @@ class Handler(BaseHTTPRequestHandler):
                 mcap_ratings.ensure_loaded()
                 self.send_json(200, mcap_ratings.stock(q.get("symbol", "").upper()))
             elif u.path == "/api/ratings":
-                self.send_json(200, mcap_ratings.tickertape(q.get("symbol", "").upper(), q.get("refresh") == "1"))
+                self.send_json(200, mcap_ratings.ratings(q.get("symbol", "").upper(), q.get("refresh") == "1"))
             elif u.path == "/api/preset":
                 mcap_ratings.ensure_loaded()
                 self.send_json(200, mcap_ratings.preset(int(q.get("from", 1)), int(q.get("to", 20))))

@@ -9,7 +9,7 @@ A single local page for checking every data source for NSE stocks:
 | Revenue & profit | Upstox `/income-statement` (4 quarters or 4 years) | Upstox token |
 | Dividends | Upstox `/corporate-actions` (latest action only) | Upstox token |
 | Market cap | NSE daily market cap file and [AMFI Large/Mid/Small list, Jan–Jun 2026](https://portal.amfiindia.com/spages/AverageMarketCapitalization30Jun2026.xlsx) | Nothing |
-| Analyst ratings | Tickertape public stock page (analyst count and % Buy) | Nothing |
+| Analyst ratings | Tickertape public stock page (analyst count and % Buy). Live when run locally; on Vercel, the saved snapshot (see below) | Nothing |
 | Many stocks | All of the above, one row per stock, with CSV download | Upstox token for the Upstox columns |
 
 ## Run
@@ -35,7 +35,25 @@ Pick a stock, then use a tab's button or **Run all tabs**.
 
 How it runs there: `vercel.json` rewrites every URL to one Python function (`api/index.py`) in the Mumbai region (`bom1`). Data downloads to `/tmp` when an instance starts, so the first request after a quiet spell takes a few seconds longer. The token box on the page is hidden, because a pasted token can't be shared between serverless instances.
 
-If the Market cap or Analyst ratings tabs fail on Vercel but work locally, NSE or Tickertape is probably blocking Vercel's servers. The Upstox tabs don't depend on them.
+Tickertape blocks Vercel's servers (HTTP 403), so on Vercel the Analyst ratings tab reads the saved ratings described next. If the Market cap tab fails on Vercel but works locally, NSE has started blocking too.
+
+## Analyst ratings on Vercel (daily snapshot)
+
+Run this on your own computer, then push:
+
+```
+cd d:\investility\stock_tester
+python refresh_ratings.py
+git add ratings_snapshot.json ratings_history.csv
+git commit -m "Update ratings"
+git push
+```
+
+- It fetches AMFI ranks 1–750 (`--top 250` for fewer, `--symbols TCS,INFY` for specific stocks). This takes about 20 minutes, or about 35 the first time.
+- Stocks already fetched today are skipped, so you can stop it with Ctrl+C and rerun to continue.
+- `ratings_snapshot.json` holds the latest ratings. The site shows its date.
+- `ratings_history.csv` gets a row (date, symbol, analysts, % Buy) the first time a stock is seen and whenever its numbers change. Tickertape has no history of its own, so this series starts on the day you first ran the script. Each value holds until the next row for that stock.
+- To run it daily, add it to Windows Task Scheduler. Ratings only change a few times a quarter per stock, so missing a few days loses little.
 
 ## Upstox token
 
@@ -51,6 +69,7 @@ Put `UPSTOX_ACCESS_TOKEN=...` in `.env` (see `.env.example`), or paste it into t
 | `config.py` | Cache location and password setting |
 | `upstox.py` | Upstox instrument list and API proxy (only `/v2/fundamentals/` and `/v3/historical-candle/` are allowed) |
 | `mcap_ratings.py` | NSE market cap file, AMFI list and Tickertape pages |
+| `refresh_ratings.py` | Saves Tickertape ratings to `ratings_snapshot.json` and `ratings_history.csv` for the Vercel site |
 | `index.html` | The page |
 | `cache/` | Downloaded files; delete it to force fresh downloads |
 

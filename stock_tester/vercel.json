@@ -4,7 +4,7 @@
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
-      "includeFiles": "{app.py,config.py,upstox.py,mcap_ratings.py,index.html}"
+      "includeFiles": "{app.py,config.py,upstox.py,mcap_ratings.py,index.html,ratings_snapshot.json,ratings_history.csv}"
     }
   },
   "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]

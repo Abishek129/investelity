@@ -175,7 +175,7 @@ svg.chart{width:100%;height:220px;display:block;margin-top:10px}
   <section class="panel" id="p-ratings">
     <div class="card">
       <div class="row"><button id="ratRun">Fetch analyst ratings</button><button class="ghost" id="ratRefresh">Refresh (skip cache)</button></div>
-      <p class="note">Tickertape public stock page · no API or account · cached for a day per stock</p>
+      <p class="note" id="ratNote">Tickertape public stock page · no API or account · cached for a day per stock</p>
       <div id="ratOut"></div>
     </div>
   </section>
@@ -224,6 +224,12 @@ async function refreshStatus(){
   p.textContent = STATUS.token_set ? `Upstox token set (${STATUS.token_source})` : "No Upstox token";
   // On Vercel the token comes only from environment variables.
   $("#tokenInput").hidden = $("#tokenBtn").hidden = STATUS.token_editable === false;
+  if (STATUS.ratings_mode === "snapshot"){
+    $("#ratRefresh").hidden = true;
+    $("#ratNote").textContent = STATUS.ratings_snapshot_date
+      ? `Tickertape ratings saved on ${STATUS.ratings_snapshot_date} for ${STATUS.ratings_snapshot_count} stocks (Tickertape blocks cloud servers, so this site can't fetch live)`
+      : "No saved ratings yet. Run refresh_ratings.py on your computer and push.";
+  }
   $("#srcStatus").textContent = `NSE market cap file ${STATUS.nse_date} · AMFI ${STATUS.amfi_period}: Large ≥ ${cr(STATUS.large_cutoff_cr)}, Mid ≥ ${cr(STATUS.mid_cutoff_cr)}`;
 }
 $("#tokenBtn").onclick = async () => {
@@ -497,11 +503,18 @@ $("#mcapRun").onclick = runMcap;
 /* ---------- analyst ratings ---------- */
 async function runRatings(refresh=false){
   const out = $("#ratOut"); if (!needStock(out)) return;
-  out.innerHTML = `<p class="note">Fetching from Tickertape…</p>`;
+  out.innerHTML = `<p class="note">${STATUS?.ratings_mode === "snapshot" ? "Loading saved ratings…" : "Fetching from Tickertape…"}</p>`;
   const r = await (await fetch(`/api/ratings?symbol=${encodeURIComponent(STOCK.symbol)}${refresh ? "&refresh=1" : ""}`)).json();
   if (r.error){ out.innerHTML = `<div class="err">${esc(r.error)}</div>`; return; }
   if (r.pct_buy != null) r.pct_buy = Math.round(r.pct_buy);
   const when = r.fetched ? new Date(r.fetched*1000).toLocaleString() : "";
+  const hist = r.history || [];
+  const histHtml = hist.length ? `<h3 style="margin-top:16px">History</h3>
+    <table><thead><tr><th>From</th><th>Analysts</th><th>% Buy</th></tr></thead><tbody>
+    ${hist.slice().reverse().map(h => `<tr><td>${esc(h.date)}</td><td>${h.analysts == null ? "—" : int(h.analysts)}</td><td>${h.pct_buy == null ? "—" : Math.round(h.pct_buy) + "%"}</td></tr>`).join("")}
+    </tbody></table>
+    <p class="note">A row is added when the numbers change, so each value holds until the next row. History starts on the first day refresh_ratings.py ran${r.snapshot_date ? `; last checked ${esc(r.snapshot_date)}` : ""}.</p>`
+    : `<p class="note">No history yet. refresh_ratings.py records it each time it runs.</p>`;
   out.innerHTML = `<div class="card" style="max-width:520px">
     <h3>Analyst ratings</h3>
     <div class="src">Tickertape · <a href="${esc(r.url)}" target="_blank" rel="noopener">open stock page</a></div>
@@ -511,8 +524,9 @@ async function runRatings(refresh=false){
       <dl class="kv"><dt>Analysts covering</dt><dd>${int(r.analysts)}</dd>` : `<div class="big muted">No coverage</div><dl class="kv">`}
       <dt>Tickertape market cap</dt><dd>${cr(r.tt_mcap_cr)} · ${esc(r.tt_label || "—")}</dd>
       <dt>Sector (Tickertape)</dt><dd>${esc(r.sector || "—")}</dd>
-      <dt>Fetched</dt><dd>${esc(when)}${r.cached ? " (cached)" : ""}</dd></dl>
+      <dt>Fetched</dt><dd>${esc(when)}${r.source === "snapshot" ? " (saved snapshot)" : r.cached ? " (cached)" : ""}</dd></dl>
     <p class="note">The free page gives only the analyst count and % Buy. Target prices and forecasts${r.pro_forecasts?.length ? " exist for this stock but" : ""} need Tickertape Pro. Tickertape's "Largecap" label uses its own ₹20,000 cr threshold, not SEBI's.</p>
+    ${histHtml}
   </div>` + raw(r);
 }
 $("#ratRun").onclick = () => runRatings(false);
