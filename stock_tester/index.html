@@ -222,6 +222,8 @@ async function refreshStatus(){
   const p = $("#tokenPill");
   p.className = "pill " + (STATUS.token_set ? "ok" : "bad");
   p.textContent = STATUS.token_set ? `Upstox token set (${STATUS.token_source})` : "No Upstox token";
+  // On Vercel the token comes only from environment variables.
+  $("#tokenInput").hidden = $("#tokenBtn").hidden = STATUS.token_editable === false;
   $("#srcStatus").textContent = `NSE market cap file ${STATUS.nse_date} · AMFI ${STATUS.amfi_period}: Large ≥ ${cr(STATUS.large_cutoff_cr)}, Mid ≥ ${cr(STATUS.mid_cutoff_cr)}`;
 }
 $("#tokenBtn").onclick = async () => {

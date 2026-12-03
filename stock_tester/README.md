@@ -23,6 +23,20 @@ Open http://127.0.0.1:8765. Needs Python 3.9 or later; there's nothing to instal
 
 Pick a stock, then use a tab's button or **Run all tabs**.
 
+## Deploy on Vercel
+
+1. In Vercel, choose **Add New → Project** and import the `investelity` GitHub repo.
+2. Set **Root Directory** to `stock_tester`. Leave the framework preset as **Other**, with no build command.
+3. Under **Environment Variables**, add:
+   - `UPSTOX_ACCESS_TOKEN`: your Upstox token (the 1-year analytics token is easiest).
+   - `APP_PASSWORD`: any password. Visitors get a browser login prompt and can enter any username. Without it, the site is open to anyone.
+4. Deploy. Every push to `main` redeploys automatically.
+5. To use your domain, go to **Settings → Domains**, add `investility.com` or a subdomain, and create the DNS record Vercel shows at your registrar.
+
+How it runs there: `vercel.json` rewrites every URL to one Python function (`api/index.py`) in the Mumbai region (`bom1`). Data downloads to `/tmp` when an instance starts, so the first request after a quiet spell takes a few seconds longer. The token box on the page is hidden, because a pasted token can't be shared between serverless instances.
+
+If the Market cap or Analyst ratings tabs fail on Vercel but work locally, NSE or Tickertape is probably blocking Vercel's servers. The Upstox tabs don't depend on them.
+
 ## Upstox token
 
 Put `UPSTOX_ACCESS_TOKEN=...` in `.env` (see `.env.example`), or paste it into the box at the top of the page. A page-pasted token is kept in memory only. The 1-year read-only analytics token is the easiest choice.
@@ -31,7 +45,10 @@ Put `UPSTOX_ACCESS_TOKEN=...` in `.env` (see `.env.example`), or paste it into t
 
 | File | What it does |
 | --- | --- |
-| `server.py` | Web server and routes |
+| `server.py` | Local server (`HOST`, `PORT` and `APP_PASSWORD` environment variables are optional) |
+| `app.py` | Routes and password check, shared by local and Vercel |
+| `api/index.py`, `vercel.json` | Vercel entry point and settings |
+| `config.py` | Cache location and password setting |
 | `upstox.py` | Upstox instrument list and API proxy (only `/v2/fundamentals/` and `/v3/historical-candle/` are allowed) |
 | `mcap_ratings.py` | NSE market cap file, AMFI list and Tickertape pages |
 | `index.html` | The page |

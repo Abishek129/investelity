@@ -15,12 +15,9 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
-from pathlib import Path
+from config import CACHE
 
-HERE = Path(__file__).resolve().parent
-CACHE = HERE / "cache"
-CACHE.mkdir(exist_ok=True)
-UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"}
+UA ={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"}
 
 AMFI_URL = "https://portal.amfiindia.com/spages/AverageMarketCapitalization30Jun2026.xlsx"
 AMFI_PERIOD = "Jan–Jun 2026 (in use from Aug 2026)"
@@ -189,6 +186,16 @@ def tickertape(symbol, refresh=False):
 
 # ---------------------------------------------------------------- data store
 DATA = {}
+_LOAD_LOCK = threading.Lock()
+
+
+def ensure_loaded():
+    """Load the AMFI list and NSE file once per process (lazily, for serverless)."""
+    if DATA:
+        return
+    with _LOAD_LOCK:
+        if not DATA:
+            load_all()
 
 
 def load_all():

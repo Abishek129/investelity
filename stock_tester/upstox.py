@@ -3,14 +3,14 @@
 import gzip
 import json
 import os
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-CACHE = HERE / "cache"
+from config import CACHE, HERE
+
 INSTRUMENTS_URL = "https://assets.upstox.com/market-quote/instruments/exchange/NSE.json.gz"
 UPSTOX_BASE = "https://api.upstox.com"
 # Only these API paths may be called through the proxy.
@@ -33,11 +33,20 @@ STATE = {
     "token_source": "env" if os.environ.get("UPSTOX_ACCESS_TOKEN", "").strip() else None,
 }
 INSTRUMENTS = []
+_LOAD_LOCK = threading.Lock()
+
+
+def ensure_loaded():
+    """Load the instrument list once per process (lazily, for serverless)."""
+    if INSTRUMENTS:
+        return
+    with _LOAD_LOCK:
+        if not INSTRUMENTS:
+            load_instruments()
 
 
 def load_instruments():
     """NSE equities from Upstox's public instrument master (cached for a day)."""
-    CACHE.mkdir(exist_ok=True)
     f = CACHE / "NSE.json.gz"
     if not f.exists() or time.time() - f.stat().st_mtime > 86400:
         req = urllib.request.Request(INSTRUMENTS_URL, headers={"User-Agent": "stock-tester"})
@@ -93,7 +102,7 @@ def call(path):
     # Historical candles answered without a token when tested (30 Nov 2026); fundamentals need one.
     public = path.startswith("/v3/historical-candle/")
     if not STATE["token"] and not public:
-        return 401, {"error": "No access token set. Paste one in the page or set UPSTOX_ACCESS_TOKEN in .env."}
+        return 401, {"error": "No Upstox token. Set UPSTOX_ACCESS_TOKEN (in .env locally, or in Vercel's environment variables), or paste one in the page when running locally."}
     # Cloudflare in front of api.upstox.com rejects Python's default User-Agent (error 1010).
     headers = {"Accept": "application/json", "User-Agent": "stock-tester/1.0"}
     if STATE["token"]:
