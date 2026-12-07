@@ -1,6 +1,8 @@
 # Stock Data Tester
 
-A single local page for checking every data source for NSE stocks:
+Two sections on one site: **Stocks** (`/`) for NSE stocks, and **Mutual funds** (`/mf`) for Indian mutual funds.
+
+## Stocks
 
 | Tab | Source | Needs |
 | --- | --- | --- |
@@ -12,6 +14,24 @@ A single local page for checking every data source for NSE stocks:
 | Analyst ratings | Tickertape public stock page (analyst count and % Buy). Live when run locally; on Vercel, the saved snapshot (see below) | Nothing |
 | Many stocks | All of the above, one row per stock, with CSV download | Upstox token for the Upstox columns |
 
+## Mutual funds
+
+| Tab | What it shows |
+| --- | --- |
+| Returns & risk | NAV chart and drawdown chart; 1M to 10Y and since-start returns; volatility, Sharpe, Sortino and max drawdown (last 3 years and all history); rolling 1-year and 3-year returns; calendar-year returns; data checks (freshness, gaps, suspicious jumps); NAV history as CSV |
+| Fund details | AMFI's and mfapi.in's fields side by side, with mismatches flagged; closed or merged schemes flagged |
+| Compare | Up to 6 funds: growth of ₹10,000 over a chosen period, with return and risk numbers |
+| Category screen | Every live fund in an AMFI category (e.g. Direct Growth Flexi Cap), ranked by return or risk, with CSV download |
+
+Sources, both free with no key:
+
+- [AMFI's daily NAV file](https://www.amfiindia.com/spages/NAVAll.txt): every scheme's latest NAV, category, fund house, plan and ISIN. Used for search and categories. Schemes whose last NAV is over 30 days old are treated as closed and hidden unless you tick "Include closed or stale".
+- [mfapi.in](https://www.mfapi.in/): the full NAV history per scheme (from April 2006 at the earliest). When AMFI has a newer NAV, it's added to the end.
+
+Not available from these sources: AUM, expense ratio, holdings, fund manager and star ratings.
+
+Volatility is the yearly standard deviation of NAV-to-NAV returns. Sharpe and Sortino use the CAGR minus a risk-free rate (6.5% by default, editable on the Returns tab).
+
 ## Run
 
 ```
@@ -19,7 +39,7 @@ cd d:\investility\stock_tester
 python server.py
 ```
 
-Open http://127.0.0.1:8765. Needs Python 3.9 or later; there's nothing to install.
+Open http://127.0.0.1:8765 for stocks and http://127.0.0.1:8765/mf for mutual funds. Needs Python 3.9 or later; there's nothing to install.
 
 Pick a stock, then use a tab's button or **Run all tabs**.
 
@@ -69,8 +89,9 @@ Put `UPSTOX_ACCESS_TOKEN=...` in `.env` (see `.env.example`), or paste it into t
 | `config.py` | Cache location and password setting |
 | `upstox.py` | Upstox instrument list and API proxy (only `/v2/fundamentals/` and `/v3/historical-candle/` are allowed) |
 | `mcap_ratings.py` | NSE market cap file, AMFI list and Tickertape pages |
+| `mf.py` | AMFI daily NAV file and mfapi.in history |
 | `refresh_ratings.py` | Saves Tickertape ratings to `ratings_snapshot.json` and `ratings_history.csv` for the Vercel site |
-| `index.html` | The page |
+| `index.html`, `mf.html`, `style.css` | The Stocks page, the Mutual funds page, and their shared styles |
 | `cache/` | Downloaded files; delete it to force fresh downloads |
 
 ## Limits

@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mutual Fund Tester</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+:root{--s1:#4f46e5;--s2:#0e7490;--s3:#c2410c;--s4:#15803d;--s5:#be185d;--s6:#6d28d9}
+@media (prefers-color-scheme: dark){:root{--s1:#a5b4fc;--s2:#67e8f9;--s3:#fdba74;--s4:#86efac;--s5:#f9a8d4;--s6:#c4b5fd}}
+.fund{position:relative;flex:1;min-width:280px;max-width:640px}
+.fund input{width:100%}
+.dropdown div{flex-direction:column;align-items:flex-start;gap:0}
+.dropdown small{display:block}
+.seg{display:inline-flex;gap:2px;border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{background:none;color:var(--muted);padding:4px 10px;border-radius:6px;font-weight:600}
+.seg button.on{background:var(--code);color:var(--ink)}
+.chartbox{position:relative}
+.chart .area{fill:var(--bad);opacity:.18}
+.chart .ddline{fill:none;stroke:var(--bad);stroke-width:1.2}
+.chart .zero{stroke:var(--muted);stroke-dasharray:3 3}
+.chart .cross{stroke:var(--muted);stroke-width:1}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;box-shadow:0 2px 8px rgba(0,0,0,.12);display:none;white-space:nowrap}
+.tip .sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+.keys{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:8px;font-size:12px}
+.keys span{display:inline-flex;align-items:center;gap:6px}
+.keys i{width:12px;height:3px;border-radius:2px;display:inline-block}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 12px;font-size:13px}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip button{background:none;color:var(--muted);padding:0 6px;font-size:16px;line-height:1}
+th.sort{cursor:pointer}th.sort:hover{color:var(--ink)}
+td a{cursor:pointer}
+.progress{height:6px;background:var(--code);border-radius:999px;overflow:hidden;margin-top:10px}
+.progress span{display:block;height:100%;background:var(--accent);width:0}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--code);color:var(--muted);margin-left:6px}
+.tag.bad{background:var(--bad-bg);color:var(--bad)}
+.h2{font-size:14px;margin:18px 0 0}
+table.wrap td{white-space:normal}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand">
+      <h1>Stock Data Tester</h1>
+      <nav class="switch" aria-label="Section"><a href="/">Stocks</a><a href="/mf" class="on">Mutual funds</a></nav>
+    </div>
+    <div class="status" id="srcStatus">Loading AMFI scheme list…</div>
+  </div>
+</header>
+
+<main>
+  <div class="row">
+    <div class="fund">
+      <label>Mutual fund (name, fund house or AMFI scheme code)
+        <input id="search" placeholder="e.g. parag parikh flexi, or 122639" autocomplete="off">
+      </label>
+      <div class="dropdown" id="dropdown"></div>
+    </div>
+    <label>Plan<select id="fPlan"><option value="">Any</option><option selected>Direct</option><option>Regular</option></select></label>
+    <label>Option<select id="fOption"><option value="">Any</option><option selected>Growth</option><option>IDCW</option></select></label>
+    <label style="flex-direction:row;align-items:center;gap:6px;padding-bottom:8px"><input type="checkbox" id="fStale"> Include closed or stale</label>
+    <button class="ghost cmpAdd" id="cmpAddTop" disabled>+ Add to compare</button>
+  </div>
+  <div class="sel" id="selected">No fund selected</div>
+
+  <nav class="tabs">
+    <button class="tab on" data-tab="ret">Returns &amp; risk</button>
+    <button class="tab" data-tab="info">Fund details</button>
+    <button class="tab" data-tab="cmp">Compare</button>
+    <button class="tab" data-tab="cat">Category screen</button>
+  </nav>
+
+  <!-- RETURNS & RISK -->
+  <section class="panel on" id="p-ret">
+    <div id="retOut"><div class="card"><p class="note">Pick a fund above. NAV history comes from mfapi.in; the latest NAV is topped up from AMFI's daily file when it's newer.</p></div></div>
+  </section>
+
+  <!-- FUND DETAILS -->
+  <section class="panel" id="p-info">
+    <div id="infoOut"><div class="card"><p class="note">Pick a fund above.</p></div></div>
+  </section>
+
+  <!-- COMPARE -->
+  <section class="panel" id="p-cmp">
+    <div class="card">
+      <div class="row">
+        <button class="cmpAdd" id="cmpAdd" disabled>Add selected fund</button>
+        <label>Period<select id="cmpPeriod"><option value="common">Since all have data</option><option value="12">1 year</option><option value="36" selected>3 years</option><option value="60">5 years</option><option value="120">10 years</option></select></label>
+        <button class="ghost" id="cmpClear">Clear</button>
+      </div>
+      <p class="note">Up to 6 funds. The chart shows ₹10,000 invested at the start of the period.</p>
+      <div class="chips" id="cmpChips"></div>
+      <div id="cmpOut"></div>
+    </div>
+  </section>
+
+  <!-- CATEGORY SCREEN -->
+  <section class="panel" id="p-cat">
+    <div class="card">
+      <div class="row">
+        <label style="flex:1;min-width:260px">Category<select id="catName"></select></label>
+        <label>Plan<select id="catPlan"><option>Direct</option><option>Regular</option></select></label>
+        <label>Option<select id="catOption"><option>Growth</option><option>IDCW</option></select></label>
+        <button id="catRun">Screen category</button>
+        <button class="ghost" id="catCsv" disabled>Download CSV</button>
+      </div>
+      <p class="note">Fetches each fund's full history from mfapi.in (4 at a time) and computes the same numbers as the Returns tab. Click a column to sort, or a fund name to open it.</p>
+      <div class="progress" id="catProg" hidden><span></span></div>
+      <div id="catOut"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = (n, d=2) => n == null || isNaN(n) ? "—" : Number(n).toLocaleString("en-IN", {minimumFractionDigits:d, maximumFractionDigits:d});
+const int = n => n == null ? "—" : Number(n).toLocaleString("en-IN", {maximumFractionDigits:0});
+const pct = (x, d=2) => x == null || !isFinite(x) ? "—" : (x*100).toFixed(d) + "%";
+const sgn = x => x == null || !isFinite(x) ? "" : x < 0 ? "neg" : "pos";
+const DAY = 864e5, YEAR = 365.25*DAY;
+const toT = s => Date.parse(s + "T00:00:00Z");
+const dstr = t => new Date(t).toISOString().slice(0,10);
+const nice = s => s ? new Date(toT(s)).toLocaleDateString("en-IN", {day:"numeric", month:"short", year:"numeric", timeZone:"UTC"}) : "—";
+const COLORS = [1,2,3,4,5,6].map(i => `var(--s${i})`);
+let FUND = null, STATUS = null;
+const HIST = new Map();   // code -> history response with .rows
+
+async function getJSON(url){
+  const r = await fetch(url);
+  const j = await r.json();
+  if (!r.ok && !j.error) j.error = "HTTP " + r.status;
+  return j;
+}
+
+/* ---------- status ---------- */
+(async () => {
+  const s = await getJSON("/api/mf/status");
+  if (s.error){ $("#srcStatus").textContent = "AMFI file failed to load: " + s.error; return; }
+  STATUS = s;
+  $("#srcStatus").textContent = `AMFI daily NAV file ${nice(s.amfi_date)} · ${int(s.live)} live schemes from ${s.fund_houses} fund houses in ${s.categories} categories · history from mfapi.in`;
+  const cats = await getJSON("/api/mf/categories");
+  $("#catName").innerHTML = cats.map(c => `<option value="${esc(c.category)}">${esc(c.category)} (${c.count})</option>`).join("");
+  const def = cats.find(c => /Flexi Cap/i.test(c.category)); if (def) $("#catName").value = def.category;
+  const m = location.hash.match(/code=(\d+)/); if (m) pick({code:+m[1]});
+})();
+
+/* ---------- search ---------- */
+let timer, results = [], active = -1;
+function runSearch(){
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const q = $("#search").value.trim();
+    const p = new URLSearchParams({q, plan:$("#fPlan").value, option:$("#fOption").value, stale:$("#fStale").checked ? "1" : ""});
+    results = q ? await getJSON("/api/mf/search?" + p) : [];
+    if (!Array.isArray(results)) results = [];
+    active = results.length ? 0 : -1; drop();
+  }, 200);
+}
+$("#search").addEventListener("input", runSearch);
+["#fPlan","#fOption","#fStale"].forEach(s => $(s).addEventListener("change", runSearch));
+$("#search").addEventListener("keydown", e => {
+  if (!results.length) return;
+  if (e.key === "ArrowDown"){ active = Math.min(active+1, results.length-1); drop(); e.preventDefault(); }
+  if (e.key === "ArrowUp"){ active = Math.max(active-1, 0); drop(); e.preventDefault(); }
+  if (e.key === "Enter" && active >= 0) pick(results[active]);
+  if (e.key === "Escape"){ results = []; drop(); }
+});
+document.addEventListener("click", e => { if (!e.target.closest(".fund")) $("#dropdown").style.display = "none"; });
+function drop(){
+  const d = $("#dropdown");
+  d.innerHTML = results.map((r,i) => `<div data-i="${i}" class="${i===active?"active":""}"><span>${esc(r.name)}${r.stale ? '<span class="tag bad">stale</span>' : ""}</span>
+    <small>${r.missing ? "Will try mfapi.in" : `${esc(r.fund_house)} · ${esc(r.sub_category)} · code ${r.code}`}</small></div>`).join("")
+    || (($("#search").value.trim()) ? `<div><small>No matches. Try fewer words, or set Plan/Option to Any.</small></div>` : "");
+  d.style.display = d.innerHTML ? "block" : "none";
+  d.querySelectorAll("div[data-i]").forEach(el => el.onclick = () => pick(results[+el.dataset.i]));
+}
+
+/* ---------- tabs ---------- */
+function showTab(name){
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.tab === name));
+  document.querySelectorAll(".panel").forEach(x => x.classList.toggle("on", x.id === "p-" + name));
+}
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => showTab(t.dataset.tab));
+
+/* ---------- history + metrics ---------- */
+async function getHistory(code){
+  if (HIST.has(code)) return HIST.get(code);
+  const h = await getJSON("/api/mf/history?code=" + code);
+  if (!h.error){
+    h.rows = h.data.filter(([,v]) => v > 0).map(([d,v]) => ({d, t:toT(d), v}));
+    if (!h.rows.length) h.error = "No usable NAVs";
+  }
+  if (!h.error) HIST.set(code, h);
+  return h;
+}
+function idxOn(rows, t){ // last index with rows[i].t <= t, or -1
+  let lo = 0, hi = rows.length-1, ans = -1;
+  while (lo <= hi){ const m = (lo+hi) >> 1; if (rows[m].t <= t){ ans = m; lo = m+1; } else hi = m-1; }
+  return ans;
+}
+function monthsBack(t, m){ const d = new Date(t); d.setUTCMonth(d.getUTCMonth() - m); return d.getTime(); }
+// Point-to-point return over the last m months: absolute under a year, yearly (CAGR) from a year up.
+function trailing(rows, m, endIdx = rows.length-1){
+  const end = rows[endIdx], start = monthsBack(end.t, m), i = idxOn(rows, start);
+  if (i < 0 || start - rows[i].t > 10*DAY) return null;
+  const r = end.v / rows[i].v;
+  return m >= 12 ? r ** (YEAR / (end.t - rows[i].t)) - 1 : r - 1;
+}
+function cagr(a, b){ return (b.v/a.v) ** (YEAR / (b.t - a.t)) - 1; }
+function riskStats(rows, rf){
+  if (rows.length < 30) return null;
+  const rets = []; for (let i = 1; i < rows.length; i++) rets.push(rows[i].v/rows[i-1].v - 1);
+  const years = (rows.at(-1).t - rows[0].t) / YEAR, ppy = rets.length / years;
+  const mean = rets.reduce((a,b) => a+b, 0) / rets.length;
+  const vol = Math.sqrt(rets.reduce((a,r) => a + (r-mean)**2, 0) / (rets.length-1) * ppy);
+  const down = Math.sqrt(rets.reduce((a,r) => a + Math.min(r,0)**2, 0) / rets.length * ppy);
+  const g = cagr(rows[0], rows.at(-1));
+  return {cagr:g, vol, sharpe:(g-rf)/vol, sortino:down ? (g-rf)/down : null, ppy, ...drawdown(rows)};
+}
+function drawdown(rows){
+  let peak = rows[0], mdd = 0, pk = rows[0], tr = rows[0];
+  for (const r of rows){
+    if (r.v > peak.v) peak = r;
+    const dd = r.v/peak.v - 1;
+    if (dd < mdd){ mdd = dd; pk = peak; tr = r; }
+  }
+  let rec = null;
+  if (mdd < 0) for (let i = idxOn(rows, tr.t); i < rows.length; i++) if (rows[i].v >= pk.v){ rec = rows[i]; break; }
+  return {mdd, mddPeak:pk.d, mddTrough:tr.d, mddRecovered:rec ? rec.d : null};
+}
+function rolling(rows, m){
+  const out = [];
+  for (let j = 0; j < rows.length; j += 1){
+    const start = monthsBack(rows[j].t, m), i = idxOn(rows, start);
+    if (i < 0 || start - rows[i].t > 10*DAY) continue;
+    const r = rows[j].v / rows[i].v;
+    out.push(m >= 12 ? r ** (YEAR / (rows[j].t - rows[i].t)) - 1 : r - 1);
+  }
+  if (!out.length) return null;
+  const s = out.slice().sort((a,b) => a-b);
+  return {n:out.length, min:s[0], med:s[s.length >> 1], max:s.at(-1), pos:out.filter(x => x > 0).length / out.length};
+}
+function calendar(rows){
+  const y0 = new Date(rows[0].t).getUTCFullYear(), y1 = new Date(rows.at(-1).t).getUTCFullYear(), out = [];
+  for (let y = y1; y >= y0; y--){
+    const e = idxOn(rows, Date.UTC(y,11,31)), s = idxOn(rows, Date.UTC(y-1,11,31));
+    if (e < 0) continue;
+    const a = s < 0 ? rows[0] : rows[s], b = rows[e];
+    out.push({year:y, ret:b.v/a.v - 1, partial: s < 0 || y === y1, from:a.d, to:b.d});
+  }
+  return out;
+}
+function quality(h){
+  const rows = h.rows; let maxGap = 0, gapAt = null, gaps10 = 0;
+  for (let i = 1; i < rows.length; i++){
+    const g = (rows[i].t - rows[i-1].t) / DAY;
+    if (g > maxGap){ maxGap = g; gapAt = rows[i-1].d; }
+    if (g > 10) gaps10++;
+  }
+  let jumps = 0;
+  for (let i = 1; i < rows.length; i++){ const r = rows[i].v/rows[i-1].v; if (r > 1.25 || r < 0.75) jumps++; }
+  const behind = STATUS?.amfi_date ? Math.round((toT(STATUS.amfi_date) - rows.at(-1).t) / DAY) : 0;
+  return {maxGap, gapAt, gaps10, jumps, behind};
+}
+
+/* ---------- charts ---------- */
+const W = 900;
+function scaleX(t0, t1, l, r){ return t => l + (t - t0) / (t1 - t0 || 1) * (r - l); }
+function yTicks(lo, hi, n=4){ const st = (hi-lo)/n; return Array.from({length:n+1}, (_,i) => lo + st*i); }
+// Round tick values (1, 2, 2.5 or 5 times a power of ten) covering lo..hi.
+function niceTicks(lo, hi, n=4){
+  const raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(raw)), step = [1,2,2.5,5,10].map(m => m*p).find(s => s >= raw);
+  const out = []; for (let v = Math.ceil(lo/step)*step; v <= hi + step*1e-9; v += step) out.push(+v.toPrecision(12));
+  return out;
+}
+function xTicks(t0, t1){
+  const y0 = new Date(t0).getUTCFullYear(), y1 = new Date(t1).getUTCFullYear(), span = y1 - y0;
+  const step = span > 12 ? 4 : span > 6 ? 2 : 1, out = [];
+  if (span < 2){ for (let i = 0; i <= 4; i++) out.push(t0 + (t1-t0)*i/4); return out.map(t => [t, new Date(t).toLocaleDateString("en-IN",{month:"short", year:"2-digit", timeZone:"UTC"})]); }
+  for (let y = y0 + 1; y <= y1; y += step) out.push([Date.UTC(y,0,1), String(y)]);
+  return out;
+}
+// series: [{name, color, pts:[{t,v}]}]; opts: {h, log, fmtY, dd}
+function lineChart(series, opts={}){
+  const H = opts.h || 240, L = 62, R = W - 12, T = 10, B = H - 24;
+  const all = series.flatMap(s => s.pts);
+  const t0 = Math.min(...series.map(s => s.pts[0].t)), t1 = Math.max(...series.map(s => s.pts.at(-1).t));
+  const f = opts.log ? Math.log : v => v, inv = opts.log ? Math.exp : v => v;
+  let lo = Math.min(...all.map(p => f(p.v))), hi = Math.max(...all.map(p => f(p.v)));
+  if (opts.dd){ lo = Math.min(lo, -0.01); hi = 0; }
+  const pad = (hi - lo) * 0.04 || 1; lo -= pad; if (!opts.dd) hi += pad;
+  const X = scaleX(t0, t1, L, R), Y = v => B - (f(v) - lo) / (hi - lo) * (B - T);
+  let g = "";
+  for (const v of (opts.log ? yTicks(lo, hi) : niceTicks(lo, hi))){ const y = B - (v - lo)/(hi - lo)*(B - T);
+    g += `<line class="grid" x1="${L}" x2="${R}" y1="${y}" y2="${y}"/><text class="axis" x="${L-6}" y="${y+4}" text-anchor="end">${esc((opts.fmtY || (x => fmt(x, 0)))(inv(v)))}</text>`; }
+  for (const [t, lab] of xTicks(t0, t1)) g += `<text class="axis" x="${X(t)}" y="${H-6}" text-anchor="middle">${esc(lab)}</text>`;
+  for (const s of series){
+    const step = Math.max(1, Math.floor(s.pts.length / 1500));
+    const pts = s.pts.filter((_,i) => i % step === 0 || i === s.pts.length-1).map(p => `${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
+    if (opts.dd) g += `<polygon class="area" points="${X(s.pts[0].t)},${Y(0)} ${pts} ${X(s.pts.at(-1).t)},${Y(0)}"/><polyline class="ddline" points="${pts}"/>`;
+    else g += `<polyline class="line" style="stroke:${s.color}" points="${pts}"/>`;
+  }
+  if (opts.dd) g += `<line class="zero" x1="${L}" x2="${R}" y1="${Y(0)}" y2="${Y(0)}"/>`;
+  const id = "c" + Math.random().toString(36).slice(2);
+  CHARTS[id] = {series, X, Y, t0, t1, L, R, T, B, opts};
+  return `<div class="chartbox"><svg class="chart" id="${id}" viewBox="0 0 ${W} ${H}" style="height:${H}px" role="img" aria-label="${esc(opts.label || "chart")}">${g}<line class="cross" x1="0" x2="0" y1="${T}" y2="${B}" visibility="hidden"/></svg><div class="tip"></div></div>`;
+}
+const CHARTS = {};
+document.addEventListener("pointermove", e => {
+  const svg = e.target.closest?.("svg.chart");
+  document.querySelectorAll(".chartbox .tip").forEach(t => { if (!svg || t.previousElementSibling !== svg) t.style.display = "none"; });
+  document.querySelectorAll("svg.chart .cross").forEach(c => { if (!svg || c.ownerSVGElement !== svg) c.setAttribute("visibility","hidden"); });
+  if (!svg || !CHARTS[svg.id]) return;
+  const c = CHARTS[svg.id], box = svg.getBoundingClientRect(), x = (e.clientX - box.left) / box.width * W;
+  if (x < c.L || x > c.R) return;
+  const t = c.t0 + (x - c.L) / (c.R - c.L) * (c.t1 - c.t0);
+  const lines = c.series.map(s => { const i = idxOn(s.pts, t); return i < 0 ? null : {s, p:s.pts[i]}; }).filter(Boolean);
+  if (!lines.length) return;
+  const cross = svg.querySelector(".cross"); cross.setAttribute("x1", c.X(lines[0].p.t)); cross.setAttribute("x2", c.X(lines[0].p.t)); cross.setAttribute("visibility","visible");
+  const tip = svg.nextElementSibling, f = c.opts.fmtTip || (v => fmt(v, 4));
+  tip.innerHTML = `<b>${nice(dstr(lines[0].p.t))}</b>` + lines.map(({s,p}) => `<div>${c.series.length > 1 ? `<span class="sw" style="background:${s.color}"></span>` : ""}${c.series.length > 1 ? esc(s.short || s.name) + ": " : ""}${esc(f(p.v))}</div>`).join("");
+  tip.style.display = "block";
+  const px = (c.X(lines[0].p.t) / W) * box.width;
+  tip.style.left = Math.min(px + 12, box.width - tip.offsetWidth - 4) + "px"; tip.style.top = "8px";
+});
+
+/* ---------- pick a fund ---------- */
+async function pick(r){
+  results = []; drop();
+  $("#search").value = r.name || String(r.code);
+  $("#selected").innerHTML = `Loading scheme ${r.code}…`;
+  $("#retOut").innerHTML = `<div class="card"><p class="note">Fetching NAV history from mfapi.in…</p></div>`;
+  const h = await getHistory(r.code);
+  if (h.error){
+    $("#selected").textContent = `Scheme ${r.code}`;
+    $("#retOut").innerHTML = `<div class="err">${esc(h.error)}</div>`; $("#infoOut").innerHTML = ""; return;
+  }
+  FUND = h; window.history.replaceState(null, "", "#code=" + r.code);
+  const name = h.meta.scheme_name || h.amfi?.name;
+  $("#search").value = name;
+  $("#selected").innerHTML = `<b>${esc(name)}</b> · ${esc(h.meta.fund_house || h.amfi?.fund_house || "")} · code ${h.code}${h.amfi ? "" : '<span class="tag bad">not in AMFI daily file</span>'}`;
+  document.querySelectorAll(".cmpAdd").forEach(b => b.disabled = false);
+  renderReturns(); renderInfo();
+}
+
+/* ---------- returns & risk ---------- */
+let RANGE = "all", LOG = false;
+function renderReturns(){
+  const h = FUND, rows = h.rows, last = rows.at(-1), q = quality(h);
+  const rf = +($("#rf")?.value ?? 6.5) / 100;
+  const age = (last.t - rows[0].t) / YEAR;
+  const PER = [["1M",1],["3M",3],["6M",6],["1Y",12],["3Y",36],["5Y",60],["10Y",120]];
+  const tr = PER.map(([k,m]) => [k, trailing(rows, m)]);
+  const since = age >= 1 ? cagr(rows[0], last) : last.v/rows[0].v - 1;
+  const r3 = idxOn(rows, monthsBack(last.t, 36)), all = riskStats(rows, rf), y3 = r3 >= 0 ? riskStats(rows.slice(r3), rf) : null;
+  const rangeRows = RANGE === "all" ? rows : rows.slice(Math.max(0, idxOn(rows, monthsBack(last.t, +RANGE))));
+  const peakSeq = []; let pk = rangeRows[0].v; for (const r of rangeRows){ pk = Math.max(pk, r.v); peakSeq.push({t:r.t, v:r.v/pk - 1}); }
+  const roll1 = rolling(rows, 12), roll3 = rolling(rows, 36), cal = calendar(rows);
+  const chk = (k, v, cls="", sub="") => `<div class="check ${cls}"><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="note">${sub}</div>` : ""}</div>`;
+  const rangeBtns = [["12","1Y"],["36","3Y"],["60","5Y"],["120","10Y"],["all","All"]].map(([v,l]) => `<button data-r="${v}" class="${RANGE===v?"on":""}">${l}</button>`).join("");
+  $("#retOut").innerHTML = `
+  <div class="checks">
+    ${chk("Latest NAV", "₹" + fmt(last.v, 4), "", nice(last.d) + (h.amfi_added ? " · from AMFI" : ""))}
+    ${chk("History starts", nice(rows[0].d), "", `${age.toFixed(1)} years · ${int(rows.length)} NAVs`)}
+    ${chk("Freshness", q.behind <= 0 ? "Up to date" : q.behind + " days behind", q.behind > 7 ? "bad" : q.behind > 0 ? "warn" : "ok", `mfapi.in last NAV ${nice(h.mfapi_last)}${STATUS ? " · AMFI " + nice(STATUS.amfi_date) : ""}`)}
+    ${chk("Largest gap", Math.round(q.maxGap) + " days", q.maxGap > 10 ? "warn" : "ok", q.gapAt ? `after ${nice(q.gapAt)} · ${q.gaps10} gaps over 10 days` : "")}
+    ${chk("Jumps over ±25% in a day", q.jumps, q.jumps ? "bad" : "ok", q.jumps ? "Possible bad data or a NAV reset" : "None")}
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><h3>NAV</h3><div class="src">mfapi.in history${h.amfi_added ? " + AMFI's latest NAV" : ""}</div></div>
+      <div class="row"><div class="seg" id="rangeSeg">${rangeBtns}</div><div class="seg"><button id="logBtn" class="${LOG?"on":""}">Log scale</button></div></div>
+    </div>
+    ${lineChart([{name:"NAV", color:"var(--accent)", pts:rangeRows}], {log:LOG, fmtY:v => fmt(v, v < 100 ? 1 : 0), fmtTip:v => "₹" + fmt(v, 4), label:"NAV over time"})}
+    <h3 style="margin-top:10px">Drawdown <span class="muted" style="font-weight:400">(fall from the previous high)</span></h3>
+    ${lineChart([{name:"Drawdown", pts:peakSeq}], {h:130, dd:true, fmtY:v => Math.round(v*100) + "%", fmtTip:v => pct(v, 1), label:"Drawdown over time"})}
+  </div>
+  <div class="grid2" style="margin-top:14px">
+    <div class="card">
+      <h3>Returns</h3><div class="src">Point to point, to ${nice(last.d)}. Under 1 year: absolute. 1 year and over: yearly (CAGR).</div>
+      <div class="tablewrap"><table><tr><th>Period</th><th>Return</th><th>₹10,000 became</th></tr>
+      ${tr.map(([k,v]) => { const m = PER.find(p => p[0]===k)[1]; const mult = v == null ? null : m >= 12 ? (1+v) ** (m/12) : 1+v;
+        return `<tr><td>${k}</td><td class="${sgn(v)}">${pct(v)}</td><td>${mult == null ? "—" : "₹" + int(10000*mult)}</td></tr>`; }).join("")}
+      <tr><td>Since ${nice(rows[0].d)}</td><td class="${sgn(since)}">${pct(since)}</td><td>₹${int(10000*last.v/rows[0].v)}</td></tr></table></div>
+    </div>
+    <div class="card">
+      <h3>Risk</h3><div class="src">From every NAV in the period · risk-free rate <input id="rf" type="number" step="0.25" value="${(rf*100)}" style="width:70px;padding:2px 6px">% a year</div>
+      <div class="tablewrap"><table class="wrap"><tr><th></th><th>Last 3 years</th><th>All history</th></tr>
+      <tr><td>Return (CAGR)</td><td class="${sgn(y3?.cagr)}">${pct(y3?.cagr)}</td><td class="${sgn(all?.cagr)}">${pct(all?.cagr)}</td></tr>
+      <tr><td>Volatility (yearly)</td><td>${pct(y3?.vol)}</td><td>${pct(all?.vol)}</td></tr>
+      <tr><td>Sharpe ratio</td><td>${fmt(y3?.sharpe)}</td><td>${fmt(all?.sharpe)}</td></tr>
+      <tr><td>Sortino ratio</td><td>${fmt(y3?.sortino)}</td><td>${fmt(all?.sortino)}</td></tr>
+      <tr><td>Max drawdown</td><td class="neg">${pct(y3?.mdd)}</td><td class="neg">${pct(all?.mdd)}</td></tr>
+      <tr><td>Drawdown peak → low</td><td>${y3 ? nice(y3.mddPeak) + " → " + nice(y3.mddTrough) : "—"}</td><td>${all ? nice(all.mddPeak) + " → " + nice(all.mddTrough) : "—"}</td></tr>
+      <tr><td>Recovered by</td><td>${y3 ? (y3.mddRecovered ? nice(y3.mddRecovered) : "Not yet") : "—"}</td><td>${all ? (all.mddRecovered ? nice(all.mddRecovered) : "Not yet") : "—"}</td></tr>
+      </table></div>
+      ${y3 ? "" : `<p class="note">Less than 3 years of history.</p>`}
+    </div>
+    <div class="card">
+      <h3>Rolling returns</h3><div class="src">Every possible start date in the history</div>
+      <div class="tablewrap"><table><tr><th></th><th>1-year</th><th>3-year (CAGR)</th></tr>
+      <tr><td>Worst</td><td class="${sgn(roll1?.min)}">${pct(roll1?.min)}</td><td class="${sgn(roll3?.min)}">${pct(roll3?.min)}</td></tr>
+      <tr><td>Median</td><td class="${sgn(roll1?.med)}">${pct(roll1?.med)}</td><td class="${sgn(roll3?.med)}">${pct(roll3?.med)}</td></tr>
+      <tr><td>Best</td><td class="${sgn(roll1?.max)}">${pct(roll1?.max)}</td><td class="${sgn(roll3?.max)}">${pct(roll3?.max)}</td></tr>
+      <tr><td>Periods with a gain</td><td>${pct(roll1?.pos, 0)}</td><td>${pct(roll3?.pos, 0)}</td></tr>
+      <tr><td>Periods counted</td><td>${int(roll1?.n)}</td><td>${int(roll3?.n)}</td></tr></table></div>
+    </div>
+    <div class="card">
+      <h3>Calendar years</h3><div class="src">* part year (fund started, or year to date)</div>
+      <div class="tablewrap" style="max-height:300px"><table><tr><th>Year</th><th>Return</th></tr>
+      ${cal.map(c => `<tr><td>${c.year}${c.partial ? " *" : ""}</td><td class="${sgn(c.ret)}">${pct(c.ret)}</td></tr>`).join("")}</table></div>
+    </div>
+  </div>
+  <div class="card"><div class="row"><button class="ghost" id="navCsv">Download NAV history (CSV)</button><a href="${esc(h.source_url)}" target="_blank" rel="noopener">Open mfapi.in response</a></div>
+  <p class="note">Growth plans are best for return figures. IDCW (dividend) plans' NAV drops when a payout is made, so their returns here understate what investors got.</p></div>`;
+  document.querySelectorAll("#rangeSeg button").forEach(b => b.onclick = () => { RANGE = b.dataset.r; renderReturns(); });
+  $("#logBtn").onclick = () => { LOG = !LOG; renderReturns(); };
+  $("#rf").onchange = renderReturns;
+  $("#navCsv").onclick = () => download(`nav_${h.code}.csv`, [["date","nav"], ...rows.map(r => [r.d, r.v])]);
+}
+
+/* ---------- fund details ---------- */
+function renderInfo(){
+  const h = FUND, m = h.meta || {}, a = h.amfi || {};
+  const same = (x, y) => x == null || y == null || String(x).trim().toLowerCase() === String(y).trim().toLowerCase();
+  const row = (k, x, y) => `<tr><td>${k}</td><td style="text-align:left;white-space:normal">${esc(x ?? "—")}</td><td style="text-align:left;white-space:normal">${esc(y ?? "—")}</td><td>${same(x,y) ? "" : '<span class="tag bad">differs</span>'}</td></tr>`;
+  $("#infoOut").innerHTML = `<div class="card">
+    <h3>${esc(m.scheme_name || a.name)}</h3><div class="src">Scheme code ${h.code}</div>
+    <div class="tablewrap" style="max-height:none"><table>
+      <tr><th>Field</th><th style="text-align:left">AMFI daily file</th><th style="text-align:left">mfapi.in</th><th></th></tr>
+      ${row("Scheme name", a.name, m.scheme_name)}
+      ${row("Fund house", a.fund_house, m.fund_house)}
+      ${row("Scheme type", a.type ? a.type + " Schemes" : null, m.scheme_type)}
+      ${row("Category", a.category, m.scheme_category)}
+      ${row("ISIN (growth or payout)", a.isin_growth, m.isin_growth)}
+      ${row("ISIN (reinvestment)", a.isin_reinvest, m.isin_div_reinvestment)}
+      ${row("Plan", a.plan, null)}
+      ${row("Option", a.option, null)}
+      ${row("Latest NAV", a.nav != null ? "₹" + fmt(a.nav, 4) + " on " + nice(a.nav_date) : null, h.rows.length ? "₹" + fmt(h.data.at(h.amfi_added ? -2 : -1)?.[1], 4) + " on " + nice(h.mfapi_last) : null)}
+      ${row("First NAV available", null, nice(h.rows[0].d))}
+    </table></div>
+    ${h.amfi ? (a.stale ? `<div class="err">AMFI's latest NAV for this scheme is from ${nice(a.nav_date)}, more than 30 days old. It has probably closed, matured or merged.</div>` : "")
+      : `<div class="err">This scheme isn't in AMFI's daily NAV file, so it has most likely closed, matured or merged. History from mfapi.in ends ${nice(h.mfapi_last)}.</div>`}
+    <p class="note">Plan and option come from AMFI's columns, or from the scheme name when AMFI leaves them blank. mfapi.in's history starts in April 2006 at the earliest, so older funds' first NAV here isn't their launch date.</p>
+  </div>
+  <div class="card"><h3>Not in these free sources</h3>
+    <p class="note">AUM (fund size), expense ratio, portfolio holdings, fund manager and star ratings aren't in AMFI's NAV file or mfapi.in. Free places to look: AMFI's monthly AUM reports and its expense ratio (TER) page, and each fund house's monthly factsheet. Star ratings (Value Research, Morningstar) are their own websites, with no free API.</p></div>
+  ${`<details><summary>Raw data (without the NAV list)</summary><pre>${esc(JSON.stringify({...h, data: `[${h.data.length} rows]`, rows: undefined}, null, 2))}</pre></details>`}`;
+}
+
+/* ---------- compare ---------- */
+let CMP = [];
+document.querySelectorAll(".cmpAdd").forEach(b => b.onclick = () => {
+  if (!FUND) return;
+  if (CMP.some(f => f.code === FUND.code)){ showTab("cmp"); return; }
+  if (CMP.length >= 6) return alert("Up to 6 funds.");
+  CMP.push(FUND); renderCompare(); showTab("cmp");
+});
+$("#cmpClear").onclick = () => { CMP = []; renderCompare(); };
+$("#cmpPeriod").onchange = () => renderCompare();
+const short = n => n.replace(/\s*-\s*(Direct|Regular) Plan.*$/i, "").replace(/\s+Fund\b/i, "").slice(0, 40);
+function renderCompare(){
+  $("#cmpChips").innerHTML = CMP.map((f,i) => `<span class="chip"><i style="background:${COLORS[i]}"></i>${esc(f.meta.scheme_name || f.amfi?.name)}<button data-i="${i}" aria-label="Remove">×</button></span>`).join("");
+  document.querySelectorAll("#cmpChips button").forEach(b => b.onclick = () => { CMP.splice(+b.dataset.i, 1); renderCompare(); });
+  if (!CMP.length){ $("#cmpOut").innerHTML = `<p class="note">Pick a fund above, then press <b>+ Add to compare</b>.</p>`; return; }
+  const end = Math.min(...CMP.map(f => f.rows.at(-1).t));
+  const commonStart = Math.max(...CMP.map(f => f.rows[0].t));
+  const per = $("#cmpPeriod").value;
+  let start = per === "common" ? commonStart : monthsBack(end, +per), note = "";
+  if (start < commonStart){ note = `Not every fund has data back to ${nice(dstr(start))}, so the chart starts on ${nice(dstr(commonStart))}.`; start = commonStart; }
+  const series = CMP.map((f,i) => {
+    const s = Math.max(0, idxOn(f.rows, start)), e = idxOn(f.rows, end);
+    const base = f.rows[s].v, pts = f.rows.slice(s, e+1).map(r => ({t:r.t, v:10000*r.v/base}));
+    return {name:f.meta.scheme_name || f.amfi?.name, short:short(f.meta.scheme_name || f.amfi?.name || ""), color:COLORS[i], pts, f, sub:f.rows.slice(s, e+1)};
+  });
+  const rf = 0.065;
+  const rowsHtml = series.map(s => {
+    const st = riskStats(s.sub, rf), rows = s.f.rows;
+    return `<tr><td><span class="chip" style="border:0;padding:0"><i style="background:${s.color}"></i>${esc(s.short)}</span></td>
+      <td>₹${int(s.pts.at(-1).v)}</td><td class="${sgn(st?.cagr)}">${pct(st?.cagr)}</td><td>${pct(st?.vol)}</td><td class="neg">${pct(st?.mdd)}</td><td>${fmt(st?.sharpe)}</td>
+      <td class="${sgn(trailing(rows,12))}">${pct(trailing(rows,12))}</td><td class="${sgn(trailing(rows,36))}">${pct(trailing(rows,36))}</td><td class="${sgn(trailing(rows,60))}">${pct(trailing(rows,60))}</td>
+      <td>${esc(s.f.amfi?.sub_category || s.f.meta.scheme_category || "")}</td></tr>`;
+  }).join("");
+  $("#cmpOut").innerHTML = `
+    ${lineChart(series, {fmtY:v => "₹" + int(v), fmtTip:v => "₹" + int(v), label:"Growth of 10,000 rupees"})}
+    <div class="keys">${series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.short)}</span>`).join("")}</div>
+    ${note ? `<p class="note">${esc(note)}</p>` : ""}
+    <div class="tablewrap" style="max-height:none"><table>
+      <tr><th>Fund</th><th>₹10,000 became</th><th>CAGR</th><th>Volatility</th><th>Max drawdown</th><th>Sharpe</th><th>1Y</th><th>3Y</th><th>5Y</th><th>Category</th></tr>
+      ${rowsHtml}</table></div>
+    <p class="note">₹10,000, CAGR, volatility, max drawdown and Sharpe (6.5% risk-free) cover the chart's period, ${nice(dstr(start))} to ${nice(dstr(end))}. 1Y, 3Y and 5Y are trailing returns to each fund's latest NAV.</p>`;
+}
+renderCompare();
+
+/* ---------- category screen ---------- */
+let CAT = [], CAT_SORT = {k:"r3", dir:-1};
+const CAT_COLS = [["name","Fund"],["start","Data from"],["r1","1Y"],["r3","3Y"],["r5","5Y"],["r10","10Y"],["vol3","Volatility 3Y"],["mdd","Max drawdown"],["sharpe3","Sharpe 3Y"],["behind","Days behind"]];
+$("#catRun").onclick = async () => {
+  const btn = $("#catRun"); btn.disabled = true; $("#catCsv").disabled = true;
+  const p = new URLSearchParams({name:$("#catName").value, plan:$("#catPlan").value, option:$("#catOption").value});
+  const list = await getJSON("/api/mf/category?" + p);
+  CAT = list.map(r => ({code:r.code, name:r.name, house:r.fund_house, pending:true}));
+  const prog = $("#catProg"), bar = prog.firstElementChild; prog.hidden = false; bar.style.width = "0";
+  renderCat(); let done = 0, i = 0;
+  async function worker(){
+    while (i < CAT.length){
+      const row = CAT[i++];
+      const h = await getHistory(row.code);
+      if (h.error) row.error = h.error;
+      else {
+        const rows = h.rows, r3 = idxOn(rows, monthsBack(rows.at(-1).t, 36));
+        const s3 = r3 >= 0 && rows[r3].t <= monthsBack(rows.at(-1).t, 36) ? riskStats(rows.slice(r3), 0.065) : null;
+        Object.assign(row, {start:rows[0].d, r1:trailing(rows,12), r3:trailing(rows,36), r5:trailing(rows,60), r10:trailing(rows,120),
+          vol3:s3?.vol ?? null, sharpe3:s3?.sharpe ?? null, mdd:drawdown(rows).mdd, behind:quality(h).behind});
+      }
+      row.pending = false; done++; bar.style.width = (100*done/CAT.length) + "%";
+      if (done % 4 === 0 || done === CAT.length) renderCat();
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  btn.disabled = false; $("#catCsv").disabled = !CAT.length; prog.hidden = true; renderCat();
+};
+function renderCat(){
+  if (!CAT.length){ $("#catOut").innerHTML = `<p class="note">No live funds in this category with that plan and option.</p>`; return; }
+  const {k, dir} = CAT_SORT;
+  const sorted = CAT.slice().sort((a,b) => {
+    const x = a[k], y = b[k];
+    if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
+    return (typeof x === "string" ? x.localeCompare(y) : x - y) * dir;
+  });
+  const cell = (r, c) => {
+    if (c === "name") return `<td style="white-space:normal;min-width:260px"><a data-code="${r.code}">${esc(r.name)}</a>${r.error ? `<div class="note" style="color:var(--bad)">${esc(r.error)}</div>` : ""}</td>`;
+    if (r.pending) return `<td class="muted">…</td>`;
+    const v = r[c];
+    if (c === "start") return `<td>${esc(v || "—")}</td>`;
+    if (c === "behind") return `<td class="${v > 7 ? "neg" : ""}">${v ?? "—"}</td>`;
+    if (c === "sharpe3") return `<td>${fmt(v)}</td>`;
+    if (c === "mdd") return `<td class="neg">${pct(v, 1)}</td>`;
+    if (c === "vol3") return `<td>${pct(v, 1)}</td>`;
+    return `<td class="${sgn(v)}">${pct(v, 1)}</td>`;
+  };
+  $("#catOut").innerHTML = `<p class="note">${CAT.length} funds · sorted by ${esc(CAT_COLS.find(c => c[0]===k)[1])} (${dir < 0 ? "high to low" : "low to high"}) · 1Y is absolute; 3Y, 5Y and 10Y are yearly (CAGR) · Sharpe uses 6.5% risk-free</p>
+    <div class="tablewrap"><table><tr>${CAT_COLS.map(([c,l]) => `<th class="sort" data-k="${c}">${l}${c===k ? (dir<0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr>
+    ${sorted.map(r => `<tr>${CAT_COLS.map(([c]) => cell(r, c)).join("")}</tr>`).join("")}</table></div>`;
+  document.querySelectorAll("#catOut th.sort").forEach(th => th.onclick = () => {
+    CAT_SORT = {k:th.dataset.k, dir: CAT_SORT.k === th.dataset.k ? -CAT_SORT.dir : (th.dataset.k === "name" ? 1 : -1)}; renderCat(); });
+  document.querySelectorAll("#catOut a[data-code]").forEach(a => a.onclick = async () => { await pick({code:+a.dataset.code}); showTab("ret"); window.scrollTo(0,0); });
+}
+$("#catCsv").onclick = () => download(`category_${$("#catName").value.replace(/\W+/g,"_")}.csv`,
+  [["code","name","fund_house","data_from","ret_1y","cagr_3y","cagr_5y","cagr_10y","volatility_3y","max_drawdown","sharpe_3y","days_behind"],
+   ...CAT.map(r => [r.code, r.name, r.house, r.start, r.r1, r.r3, r.r5, r.r10, r.vol3, r.mdd, r.sharpe3, r.behind])]);
+
+/* ---------- csv ---------- */
+function download(name, rows){
+  const csv = rows.map(r => r.map(v => v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g,'""')}"` : String(v)).join(",")).join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"})); a.download = name; a.click();
+}
+</script>
+</body>
+</html>

@@ -7,6 +7,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler
 
 import mcap_ratings
+import mf
 import upstox
 from config import APP_PASSWORD, HERE, ON_VERCEL
 
@@ -54,6 +55,20 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if u.path in ("/", "/index.html"):
                 self.send_bytes(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")
+            elif u.path in ("/mf", "/mf.html"):
+                self.send_bytes(200, (HERE / "mf.html").read_bytes(), "text/html; charset=utf-8")
+            elif u.path == "/style.css":
+                self.send_bytes(200, (HERE / "style.css").read_bytes(), "text/css; charset=utf-8")
+            elif u.path == "/api/mf/status":
+                self.send_json(200, mf.status())
+            elif u.path == "/api/mf/search":
+                self.send_json(200, mf.search(q.get("q", ""), q.get("plan", ""), q.get("option", ""), q.get("stale") == "1"))
+            elif u.path == "/api/mf/categories":
+                self.send_json(200, mf.categories())
+            elif u.path == "/api/mf/category":
+                self.send_json(200, mf.in_category(q.get("name", ""), q.get("plan", ""), q.get("option", "")))
+            elif u.path == "/api/mf/history":
+                self.send_json(200, mf.history(int(q.get("code", "0"))))
             elif u.path == "/api/status":
                 mcap_ratings.ensure_loaded()
                 self.send_json(200, {
